@@ -1,29 +1,33 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Build script Rozen Kernel (NadekoSU + SUSFS, non-OC, TCP BBR, zRAM LZ4, MTK HWFBE)
+# Build script Rozen Kernel (NadekoSU + SUSFS, TCP BBR, zRAM LZ4, MTK HWFBE, opsional Tune-able 2.6 GHz OC)
 # untuk Redmi 10A (dandelion / dandelion_c3l2 / blossom)
 #
 # Penggunaan:
-#   ./build_redmi10a.sh              # Build Rozen + NadekoSU + SUSFS (default)
-#   ./build_redmi10a.sh --no-susfs   # Build Rozen + NadekoSU tanpa SUSFS
-#   ./build_redmi10a.sh --pull       # Reset patch SUSFS lokal, git pull, lalu build
+#   ./build_redmi10a.sh                   # Build Rozen + NadekoSU + SUSFS (non-OC)
+#   ./build_redmi10a.sh --oc              # Build Rozen + NadekoSU + SUSFS + Safe Tune-able 2.6 GHz OC
+#   ./build_redmi10a.sh --no-susfs --oc   # Build Rozen + NadekoSU + Safe Tune-able 2.6 GHz OC (tanpa SUSFS)
+#   ./build_redmi10a.sh --pull [--oc]     # Reset patch lokal, git pull, lalu build
 
 SUSFS=true
+OC=false
 DO_PULL=false
 
 for arg in "$@"; do
     case "$arg" in
         --no-susfs) SUSFS=false ;;
         --susfs)    SUSFS=true ;;
+        --oc)       OC=true ;;
+        --no-oc)    OC=false ;;
         --pull)     DO_PULL=true ;;
         -h|--help)
-            echo "Penggunaan: $0 [--susfs|--no-susfs] [--pull]"
+            echo "Penggunaan: $0 [--susfs|--no-susfs] [--oc|--no-oc] [--pull]"
             exit 0
             ;;
         *)
             echo "Argumen tidak dikenal: $arg"
-            echo "Penggunaan: $0 [--susfs|--no-susfs] [--pull]"
+            echo "Penggunaan: $0 [--susfs|--no-susfs] [--oc|--no-oc] [--pull]"
             exit 1
             ;;
     esac
@@ -42,6 +46,10 @@ AK3_DIR="${ROOT_DIR}/AnyKernel3"
 TC_DIR="${ROOT_DIR}/toolchains"
 OUT_DIR="${KERNEL_DIR}/out"
 JOBS="$(nproc)"
+
+CPUFREQ_MAIN="drivers/misc/mediatek/base/power/cpufreq_v1/src/mtk_cpufreq_main.c"
+CPUFREQ_PV="drivers/misc/mediatek/base/power/cpufreq_v1/src/mach/mt6765/mtk_cpufreq_opp_pv_table.h"
+CPUFREQ_OPP="drivers/misc/mediatek/base/power/cpufreq_v1/src/mach/mt6765/mtk_cpufreq_opp_table.h"
 
 export ARCH=arm64
 export SUBARCH=arm64
@@ -76,7 +84,7 @@ fi
 
 export PATH="${TC_DIR}/clang/bin:${TC_DIR}/gcc-aarch64/bin:${TC_DIR}/gcc-arm/bin:${PATH}"
 
-echo "==> [2/6] Integrasi NadekoSU (kernel-level root, non-OC)..."
+echo "==> [2/6] Integrasi NadekoSU (kernel-level root)..."
 cd "${KERNEL_DIR}"
 if [ ! -d "${KERNEL_DIR}/KernelSU/kernel" ]; then
     rm -rf KernelSU drivers/kernelsu
@@ -100,6 +108,20 @@ else
     fi
 fi
 
+if [ "${OC}" = "true" ]; then
+    echo "==> [3b/6] Menerapkan Rozen Safe Tune-able 2.6 GHz OC patch..."
+    if ! grep -q "rozen_oc_cap_khz" "${CPUFREQ_MAIN}"; then
+        python3 .github/scripts/oc_patch.py
+    else
+        echo "    OC patch sudah terpasang di working tree, lanjut..."
+    fi
+else
+    if grep -q "rozen_oc_cap_khz" "${CPUFREQ_MAIN}"; then
+        echo "==> [3b/6] Membersihkan OC patch sebelumnya (--no-oc)..."
+        git checkout -- "${CPUFREQ_MAIN}" "${CPUFREQ_PV}" "${CPUFREQ_OPP}"
+    fi
+fi
+
 echo "==> [4/6] Konfigurasi blossom_defconfig (Rozen + TCP BBR + zRAM LZ4)..."
 MAKE_ARGS=(
     O=out
@@ -110,6 +132,10 @@ MAKE_ARGS=(
     CROSS_COMPILE_ARM32=arm-linux-androideabi-
 )
 make "${MAKE_ARGS[@]}" blossom_defconfig
+
+LOCALVER="-Rozen"
+[ "${SUSFS}" = "true" ] && LOCALVER="${LOCALVER}-SUSFS"
+[ "${OC}" = "true" ] && LOCALVER="${LOCALVER}-OC"
 
 if [ "${SUSFS}" = "true" ]; then
     scripts/config --file "${OUT_DIR}/.config" \
@@ -124,12 +150,13 @@ if [ "${SUSFS}" = "true" ]; then
         --enable KSU_SUSFS_HIDE_KSU_SUSFS_SYMBOLS \
         --enable KSU_SUSFS_SPOOF_CMDLINE_OR_BOOTCONFIG \
         --enable KSU_SUSFS_OPEN_REDIRECT \
-        --enable KSU_SUSFS_SUS_MAP \
-        --set-str LOCALVERSION "-Rozen-SUSFS"
-    make "${MAKE_ARGS[@]}" olddefconfig
+        --enable KSU_SUSFS_SUS_MAP
 fi
 
-echo "==> [5/6] Compiling kernel dengan -j${JOBS}..."
+scripts/config --file "${OUT_DIR}/.config" --set-str LOCALVERSION "${LOCALVER}"
+make "${MAKE_ARGS[@]}" olddefconfig
+
+echo "==> [5/6] Compiling kernel (${LOCALVER}) dengan -j${JOBS}..."
 make -j"${JOBS}" "${MAKE_ARGS[@]}" 2>&1 | tee "${KERNEL_DIR}/build.log"
 
 echo "==> [6/6] Packaging AnyKernel3 zip (Rozen Banner + Redmi 10A)..."
@@ -160,12 +187,19 @@ cat > "${AK3_DIR}/banner" << 'BANNER_EOF'
 // Target device : Redmi 10A (dandelion_c3l2 / blossom)
 BANNER_EOF
 
-if [ "${SUSFS}" = "true" ]; then
-    KSTRING="Rozen Kernel for Redmi 10A (NadekoSU + SUSFS)"
-    TAG="SUSFS"
+TAG=""
+[ "${SUSFS}" = "true" ] && TAG="${TAG}-SUSFS"
+[ "${OC}" = "true" ] && TAG="${TAG}-OC"
+[ -z "${TAG}" ] && TAG="-NSU"
+
+if [ "${SUSFS}" = "true" ] && [ "${OC}" = "true" ]; then
+    KSTRING="Rozen Kernel Redmi 10A (SUSFS + Tune-able 2.6GHz OC)"
+elif [ "${SUSFS}" = "true" ]; then
+    KSTRING="Rozen Kernel Redmi 10A (NadekoSU + SUSFS)"
+elif [ "${OC}" = "true" ]; then
+    KSTRING="Rozen Kernel Redmi 10A (NadekoSU + Tune-able 2.6GHz OC)"
 else
-    KSTRING="Rozen Kernel for Redmi 10A (NadekoSU)"
-    TAG="NSU"
+    KSTRING="Rozen Kernel Redmi 10A (NadekoSU)"
 fi
 
 cat > "${AK3_DIR}/anykernel.sh" << EOF
@@ -203,7 +237,7 @@ dump_boot;
 write_boot;
 EOF
 
-ZIP_NAME="Rozen-${TAG}-Redmi10A-$(date +%y%m%d-%H%M).zip"
+ZIP_NAME="Rozen${TAG}-Redmi10A-$(date +%y%m%d-%H%M).zip"
 zip -r9 "${ROOT_DIR}/${ZIP_NAME}" . -x '*.git*' 'README.md' '*placeholder' '.github*'
 
 echo ""

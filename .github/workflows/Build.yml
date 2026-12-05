@@ -2,9 +2,9 @@
 #
 #   vanilla            : no KSU (blossom_noksu_defconfig)
 #   nadekosu           : NadekoSU
-#   nadekosu_oc        : NadekoSU + overclock (L cluster 2501MHz)
+#   nadekosu_oc        : NadekoSU + tune-able 2601MHz OC (safe boot cap 2101MHz)
 #   nadekosu_susfs     : NadekoSU + SUSFS
-#   nadekosu_susfs_oc  : NadekoSU + SUSFS + overclock
+#   nadekosu_susfs_oc  : NadekoSU + SUSFS + tune-able 2601MHz OC (safe boot cap 2101MHz)
 #   compiler           : crdroid (default) / neutron / proton / geopelia / zyc / greenforce, applies to all variants
 
 name: Build Rozen Kernel
@@ -132,9 +132,9 @@ jobs:
           KSTRING=""
           [ "$SUSFS" = "true" ] && TAGS="${TAGS}-SUSFS"
           [ "$OC" = "true" ] && TAGS="${TAGS}-OC"
-          if [ "$SUSFS" = "true" ] && [ "$OC" = "true" ]; then KSTRING="Rozen Kernel (SUSFS + Overclocked)"
+          if [ "$SUSFS" = "true" ] && [ "$OC" = "true" ]; then KSTRING="Rozen Kernel Redmi 10A (SUSFS + Tune-able 2.6GHz OC)"
           elif [ "$SUSFS" = "true" ]; then KSTRING="Rozen Kernel for Redmi 10A (SUSFS)"
-          elif [ "$OC" = "true" ]; then KSTRING="Rozen Kernel (Overclocked)"
+          elif [ "$OC" = "true" ]; then KSTRING="Rozen Kernel Redmi 10A (Tune-able 2.6GHz OC)"
           else KSTRING="Rozen Kernel for Redmi 10A"
           fi
 
