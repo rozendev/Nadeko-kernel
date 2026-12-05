@@ -295,7 +295,7 @@ static int mmc_prepare_mqr_crypto_spec(struct mmc_host *host,
 		mqr->brq.mrq.data_unit_num =
 			(blk_rq_pos(request) & 0xFFFFFFFF);
 	else
-		mqr->brq.mrq.data_unit_num = lower_32_bits(bc->bc_dun[0]);
+		mqr->brq.mrq.data_unit_num = bc->bc_dun[0];
 	mqr->brq.mrq.crypto_key = bc->bc_key;
 	return 0;
 }
