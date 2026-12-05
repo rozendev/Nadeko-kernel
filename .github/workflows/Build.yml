@@ -7,7 +7,7 @@
 #   nadekosu_susfs_oc  : NadekoSU + SUSFS + overclock
 #   compiler           : crdroid (default) / neutron / proton / geopelia / zyc / greenforce, applies to all variants
 
-name: Build Nadeko Kernel
+name: Build Rozen Kernel
 
 on:
   workflow_dispatch:
@@ -20,7 +20,7 @@ on:
       nadekosu:
         description: "NadekoSU"
         required: false
-        default: true
+        default: false
         type: boolean
       nadekosu_oc:
         description: "NadekoSU + OC"
@@ -30,7 +30,7 @@ on:
       nadekosu_susfs:
         description: "NadekoSU + SUSFS"
         required: false
-        default: false
+        default: true
         type: boolean
       nadekosu_susfs_oc:
         description: "NadekoSU + SUSFS + OC"
@@ -52,12 +52,12 @@ on:
       prebuilts:
         description: "Also upload prebuilt artifacts (kernel, dtb, modules, headers)"
         required: false
-        default: true
+        default: false
         type: boolean
       notify:
         description: "Send result to Telegram"
         required: false
-        default: true
+        default: false
         type: boolean
       thread_id:
         description: "Telegram topic (message_thread_id)"
@@ -68,8 +68,8 @@ on:
 env:
   TZ: "Asia/Jakarta"
   KERNEL_ARCH: "arm64"
-  KBUILD_BUILD_USER: "Telegram"
-  KBUILD_BUILD_HOST: "dre698"
+  KBUILD_BUILD_USER: "rozen"
+  KBUILD_BUILD_HOST: "redmi10a"
   BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
   GROUP_CHAT_ID: ${{ secrets.TELEGRAM_GROUP_CHAT_ID }}
   THREAD_ID: ${{ inputs.thread_id }}
@@ -132,9 +132,10 @@ jobs:
           KSTRING=""
           [ "$SUSFS" = "true" ] && TAGS="${TAGS}-SUSFS"
           [ "$OC" = "true" ] && TAGS="${TAGS}-OC"
-          if [ "$SUSFS" = "true" ] && [ "$OC" = "true" ]; then KSTRING="SUSFS + Overclocked Version"
-          elif [ "$SUSFS" = "true" ]; then KSTRING="SUSFS Version"
-          elif [ "$OC" = "true" ]; then KSTRING="Overclocked Version"
+          if [ "$SUSFS" = "true" ] && [ "$OC" = "true" ]; then KSTRING="Rozen Kernel (SUSFS + Overclocked)"
+          elif [ "$SUSFS" = "true" ]; then KSTRING="Rozen Kernel for Redmi 10A (SUSFS)"
+          elif [ "$OC" = "true" ]; then KSTRING="Rozen Kernel (Overclocked)"
+          else KSTRING="Rozen Kernel for Redmi 10A"
           fi
 
           {
@@ -336,7 +337,7 @@ jobs:
         run: |
           DEFCONFIG="arch/${KERNEL_ARCH}/configs/${KERNEL_DEFCONFIG}"
           sed -i '/^CONFIG_LOCALVERSION=/d;/^CONFIG_LOCALVERSION_AUTO=/d;/^# CONFIG_LOCALVERSION_AUTO/d' "$DEFCONFIG"
-          echo "CONFIG_LOCALVERSION=\"-Nadeko${VARIANT_TAGS}\"" >> "$DEFCONFIG"
+          echo "CONFIG_LOCALVERSION=\"-Rozen${VARIANT_TAGS}\"" >> "$DEFCONFIG"
           echo "# CONFIG_LOCALVERSION_AUTO is not set" >> "$DEFCONFIG"
           grep LOCALVERSION "$DEFCONFIG"
 
@@ -375,7 +376,7 @@ jobs:
 
       - name: Set artifact name
         run: |
-          ARTIFACT_NAME="Nadeko${VARIANT_TAGS}${KSU_TAG}-$(date +%y%m%d)-$(date +%H%M)-${GITHUB_SHA:0:9}"
+          ARTIFACT_NAME="Rozen${VARIANT_TAGS}${KSU_TAG}-$(date +%y%m%d)-$(date +%H%M)-${GITHUB_SHA:0:9}"
           echo "ARTIFACT_NAME=$ARTIFACT_NAME" >> $GITHUB_ENV
           echo "Artifact name: $ARTIFACT_NAME"
 
@@ -402,6 +403,17 @@ jobs:
 
           cp ../out/arch/${KERNEL_ARCH}/boot/dtb*.img . 2>/dev/null || echo "No DTB files"
 
+          cat > banner << 'BANNER_EOF'
+              ____
+             / __ \____  ____  ___  ____
+            / /_/ / __ \/_  / / _ \/ __ \
+           / _, _/ /_/ / / /_/  __/ / / /
+          /_/ |_|\____/ /___/\___/_/ /_/
+
+          // Build by @rozendev
+          // Target device : Redmi 10A (dandelion_c3l2 / blossom)
+          BANNER_EOF
+
           cat > anykernel.sh << EOF
           properties() { '
           kernel.string=${KERNEL_STRING}
@@ -412,6 +424,7 @@ jobs:
           device.name4=angelican
           device.name5=cattail
           device.name6=angelicain
+          device.name7=dandelion_c3l2
           do.modules=0
           do.systemless=1
           do.cleanup=1
