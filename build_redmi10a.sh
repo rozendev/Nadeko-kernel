@@ -86,9 +86,15 @@ export PATH="${TC_DIR}/clang/bin:${TC_DIR}/gcc-aarch64/bin:${TC_DIR}/gcc-arm/bin
 
 echo "==> [2/6] Integrasi NadekoSU (kernel-level root)..."
 cd "${KERNEL_DIR}"
-if [ ! -d "${KERNEL_DIR}/KernelSU/kernel" ]; then
+if [ ! -d "${KERNEL_DIR}/KernelSU/kernel" ] || \
+   [ ! -e "${KERNEL_DIR}/drivers/kernelsu" ] || \
+   ! grep -q "kernelsu" "${KERNEL_DIR}/drivers/Kconfig" || \
+   ! grep -q "kernelsu" "${KERNEL_DIR}/drivers/Makefile"; then
+    echo "    Memasang / menyambungkan ulang NadekoSU ke drivers/Kconfig & drivers/Makefile..."
     rm -rf KernelSU drivers/kernelsu
     curl -LSs "https://raw.githubusercontent.com/dre698/NadekoSU/main/kernel/setup.sh" | bash
+else
+    echo "    NadekoSU sudah terpasang & tersambung, lanjut..."
 fi
 
 if [ "${SUSFS}" = "true" ]; then
@@ -155,6 +161,17 @@ fi
 
 scripts/config --file "${OUT_DIR}/.config" --set-str LOCALVERSION "${LOCALVER}"
 make "${MAKE_ARGS[@]}" olddefconfig
+
+# Verifikasi wajib agar tidak mungkin build jadi tanpa KSU/SUSFS
+if ! grep -q "^CONFIG_KSU=y" "${OUT_DIR}/.config"; then
+    echo "ERROR: CONFIG_KSU=y tidak aktif di out/.config! Build dibatalkan."
+    exit 1
+fi
+if [ "${SUSFS}" = "true" ] && ! grep -q "^CONFIG_KSU_SUSFS=y" "${OUT_DIR}/.config"; then
+    echo "ERROR: CONFIG_KSU_SUSFS=y tidak aktif di out/.config! Build dibatalkan."
+    exit 1
+fi
+echo "    Verifikasi .config OK: $(grep -E '^CONFIG_KSU(=|_SUSFS=)' "${OUT_DIR}/.config" | tr '\n' ' ')"
 
 echo "==> [5/6] Compiling kernel (${LOCALVER}) dengan -j${JOBS}..."
 make -j"${JOBS}" "${MAKE_ARGS[@]}" 2>&1 | tee "${KERNEL_DIR}/build.log"
