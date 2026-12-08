@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Build script Rozen Kernel (NadekoSU + SUSFS, TCP BBR, zRAM LZ4, MTK HWFBE, opsional Tune-able 2.6 GHz OC)
+# Build script Rozen Kernel (NadekoSU + SUSFS, TCP CUBIC, zRAM LZ4, MTK HWFBE, opsional Tune-able 2.6 GHz OC)
 # untuk Redmi 10A (dandelion / dandelion_c3l2 / blossom)
 #
 # Penggunaan:
@@ -122,7 +122,7 @@ else
     fi
 fi
 
-echo "==> [4/6] Konfigurasi blossom_defconfig (Rozen + TCP BBR + zRAM LZ4)..."
+echo "==> [4/6] Konfigurasi blossom_defconfig (Rozen + TCP CUBIC + zRAM LZ4)..."
 MAKE_ARGS=(
     O=out
     ARCH=arm64
