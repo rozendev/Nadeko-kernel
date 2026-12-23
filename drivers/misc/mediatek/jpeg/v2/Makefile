@@ -17,6 +17,7 @@ ifeq ($(CONFIG_MACH_MT6765),y)
   ccflags-y += -DSMI_CG_SUPPORT
   ccflags-y += -DQOS_MT6765_SUPPORT
   ccflags-y += -DPLATFORM_MT6765
+  ccflags-y += -DJPEG_ENC_DRIVER
 endif
 
 ifeq (y, $(filter y,$(CONFIG_MACH_MT6885) $(CONFIG_MACH_MT6893)))
